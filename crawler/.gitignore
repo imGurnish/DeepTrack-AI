@@ -1,0 +1,13 @@
+# Local secrets
+.env
+.env.local
+*.pem
+
+# Google service account keys
+*service-account*.json
+*service_account*.json
+*vertex-service*.json
+*-service-api.json
+
+# Optional local secret directory
+secrets/

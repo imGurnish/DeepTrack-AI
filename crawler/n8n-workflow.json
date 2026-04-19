@@ -1,0 +1,228 @@
+{
+  "name": "DeepTrack Crawler Pipeline",
+  "description": "n8n workflow to orchestrate media crawling, processing, embedding, and similarity search",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerType": "schedule",
+        "schedule": {
+          "repeatInterval": "1",
+          "repeatType": "hours"
+        }
+      },
+      "name": "Trigger Crawl",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8080/crawl/youtube",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "sports highlights"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        }
+      },
+      "name": "YouTube Crawler",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [450, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8080/crawl/twitter",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "sports highlights"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        }
+      },
+      "name": "Twitter Crawler",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [450, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8080/process",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "videoPath",
+              "value": "{{ $json.videoPath }}"
+            },
+            {
+              "name": "outputDir",
+              "value": "/segments"
+            }
+          ]
+        }
+      },
+      "name": "Process Video Segments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8080/embed",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "segmentId",
+              "value": "{{ $json.segmentId }}"
+            }
+          ]
+        }
+      },
+      "name": "Generate Embeddings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8080/search",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "embedding",
+              "value": "{{ $json.embedding }}"
+            },
+            {
+              "name": "topK",
+              "value": "10"
+            }
+          ]
+        }
+      },
+      "name": "Similarity Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8080/cases",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "matches",
+              "value": "{{ $json.matches }}"
+            }
+          ]
+        }
+      },
+      "name": "Create Cases",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1250, 300]
+    }
+  ],
+  "connections": {
+    "Trigger Crawl": {
+      "main": [
+        [
+          {
+            "node": "YouTube Crawler",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Twitter Crawler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube Crawler": {
+      "main": [
+        [
+          {
+            "node": "Process Video Segments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Twitter Crawler": {
+      "main": [
+        [
+          {
+            "node": "Process Video Segments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Video Segments": {
+      "main": [
+        [
+          {
+            "node": "Generate Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Embeddings": {
+      "main": [
+        [
+          {
+            "node": "Similarity Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Similarity Search": {
+      "main": [
+        [
+          {
+            "node": "Create Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

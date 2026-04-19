@@ -1,0 +1,68 @@
+youtube:
+  api_key: "${YOUTUBE_API_KEY}"
+  enabled: true
+  search_terms:
+    - "sports highlights"
+    - "match clips"
+    - "goal"
+  max_results: 50
+  region_code: "US"
+
+twitter:
+  api_key: "${TWITTER_API_KEY}"
+  api_secret: "${TWITTER_API_SECRET}"
+  bearer_token: "${TWITTER_BEARER_TOKEN}"
+  enabled: false
+  search_terms:
+    - "sports highlights"
+    - "match updates"
+  max_results: 50
+
+google:
+  api_key: "${GOOGLE_API_KEY}"
+  search_id: "${GOOGLE_SEARCH_ID}"
+  enabled: false
+  search_terms:
+    - "sports media"
+  max_results: 30
+
+processing:
+  ffmpeg_path: "ffmpeg"
+  ytdlp_path: "yt-dlp"
+  segment_duration: 5        # seconds per segment
+  frame_sample_rate: 1       # sample every Nth frame
+  max_concurrent_jobs: 4
+  work_dir: "./work"
+  storage_dir: "./storage"
+
+embedding:
+  provider: "local"          # local, vertex, openai
+  model_name: "resnet50"
+  dimension: 512
+  batch_size: 32
+  vertex_project: "${GCP_PROJECT}"
+  vertex_region: "us-central1"
+
+search:
+  provider: "faiss"          # faiss, vertex, pinecone
+  similarity_threshold: 0.70 # 70% similarity minimum
+  top_k: 10
+  distance_metric: "cosine"  # cosine, euclidean, dot
+
+storage:
+  provider: "local"          # local, gcs, s3
+  local_path: "./media"
+  bucket_name: "deeptrack-media"
+  gcs_project: "${GCP_PROJECT}"
+  keep_downloads: false
+
+owner_filters:
+  channel_ids:
+    - "UCofficial_channel_id"
+  urls:
+    - "official-domain.com"
+    - "official.channel.com"
+  publishers:
+    - "Official Publisher Name"
+  keywords:
+    - "official"
