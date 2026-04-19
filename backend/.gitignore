@@ -2,11 +2,30 @@
 /backend-bin
 /deeptrack-backend
 
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool, specifically when used with LiteIDE
+*.out
+
 # Dependency vendor directory (not used — module cache used instead)
 vendor/
 
 # Environment secrets
 .env
+.env.*
 
 # OS
 .DS_Store
+Thumbs.db
+
+# Go workspace file
+go.work
+go.work.sum

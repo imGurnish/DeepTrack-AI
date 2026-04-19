@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import OrganisationDetails from '../components/OrganisationDetails';
 
 export default function DashboardPage() {
   const { user, signOut } = useAuth();
@@ -82,6 +83,8 @@ export default function DashboardPage() {
           </h1>
           <p className="text-gray-400">You're signed in successfully via Google OAuth.</p>
         </div>
+
+        <OrganisationDetails />
 
         {/* Profile card */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
@@ -188,8 +191,8 @@ export default function DashboardPage() {
             </svg>
           </div>
           <h3 className="text-white font-semibold text-lg mb-2">Dashboard Coming Soon</h3>
-          <p className="text-gray-400 text-sm max-w-md mx-auto">
-            Your infringement detection dashboard is being built. Auth is fully wired — start building features!
+          <p className="text-gray-400 text-sm max-w-md mx-auto mb-6">
+            Your infringement detection dashboard is being built.
           </p>
         </div>
       </main>

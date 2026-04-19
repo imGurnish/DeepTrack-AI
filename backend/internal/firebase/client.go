@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"cloud.google.com/go/firestore"
 	firebase "firebase.google.com/go/v4"
 	"firebase.google.com/go/v4/auth"
 	"google.golang.org/api/option"
@@ -14,6 +15,9 @@ import (
 
 // Client wraps the Firebase Auth client.
 var Client *auth.Client
+
+// FirestoreClient wraps the Firestore client.
+var FirestoreClient *firestore.Client
 
 // Init initialises the Firebase Admin SDK using env-var credentials.
 // Call this once at startup before using Client.
@@ -58,6 +62,11 @@ func Init() error {
 	Client, err = app.Auth(context.Background())
 	if err != nil {
 		return fmt.Errorf("app.Auth: %w", err)
+	}
+
+	FirestoreClient, err = app.Firestore(context.Background())
+	if err != nil {
+		return fmt.Errorf("app.Firestore: %w", err)
 	}
 
 	return nil

@@ -47,6 +47,8 @@ func main() {
 		auth.POST("/verify", handlers.PostVerify)
 		auth.GET("/me", handlers.GetMe)
 		auth.POST("/logout", handlers.PostLogout)
+		auth.GET("/org", handlers.GetOrganisation)
+		auth.POST("/org", handlers.PostAddOrganisation)
 	}
 
 	// ── Start server ───────────────────────────────────────────────────────

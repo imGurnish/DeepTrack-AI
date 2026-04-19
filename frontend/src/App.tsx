@@ -1,8 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import ProtectedRoute from './components/ProtectedRoute';
+import OrganisationProtectedRoute from './components/OrganisationProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import OrganisationOnboardingPage from './pages/OrganisationOnboardingPage';
 import './App.css';
 
 function App() {
@@ -13,13 +14,22 @@ function App() {
           {/* Public */}
           <Route path="/login" element={<LoginPage />} />
 
-          {/* Protected */}
+          {/* Protected & Org Enforced Routes */}
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute>
+              <OrganisationProtectedRoute>
                 <DashboardPage />
-              </ProtectedRoute>
+              </OrganisationProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/onboarding"
+            element={
+              <OrganisationProtectedRoute>
+                <OrganisationOnboardingPage />
+              </OrganisationProtectedRoute>
             }
           />
 
