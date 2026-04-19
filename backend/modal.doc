@@ -1,0 +1,89 @@
+// ----------------------------------------------------------------------
+// 1. ORGANISATION MODEL
+// Represents the users of the system (rights owners, publishers).
+// ----------------------------------------------------------------------
+model Organisation {
+  id                String   @id @default(uuid())
+  name              String   @unique
+  contactEmail      String   @unique
+  billingAddress    String?
+  region            String?  // For geographic heatmaps
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  sportsMatches     SportsMatch[] 
+}
+
+// ----------------------------------------------------------------------
+// 2. SPORTS MATCH MODEL
+// Represents the actual sporting event or "Asset" we did analysis on.
+// ----------------------------------------------------------------------
+model SportsMatch {
+  id                String   @id @default(uuid())
+  title             String   // e.g., "Finals Game 7"
+  projectedStartTime DateTime
+  projectedEndTime  DateTime?
+  status            String   @default("UPCOMING") // UPCOMING, LIVE, CONCLUDED
+  
+  organisationId    String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  organisation      Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  evidences         Evidence[]
+}
+
+// ----------------------------------------------------------------------
+// 3. SUSPECT SITE (PLATFORM) MODEL
+// Represents external platforms, domains, or specific channels hosting
+// unauthorized media. Stores metrics like flagginess and match counts.
+// ----------------------------------------------------------------------
+model SuspectSite {
+  id                String   @id @default(uuid())
+  domainOrPlatform  String   @unique // e.g., "youtube.com", "fishystream.tv"
+  siteType          String   // e.g., "SOCIAL_MEDIA", "UNAUTHORIZED_STREAM", "FORUM"
+  
+  // Analytics / Aggregates
+  flagginessScore   Float    @default(0.0) // Calculated score representing threat level (0-100)
+  totalMatchCount   Int      @default(0)   // Total infringement matches found
+  isBlockedList     Boolean  @default(false)
+  
+  firstDetectedAt   DateTime @default(now())
+  lastDetectedAt    DateTime @updatedAt
+
+  // Relations
+  evidences         Evidence[]
+}
+
+// ----------------------------------------------------------------------
+// 4. EVIDENCE (MATCH CASE) MODEL
+// Represents a specific instance of detected infringement (Candidate 
+// matched against an Asset/Match). Stores specific metadata for legal.
+// ----------------------------------------------------------------------
+model Evidence {
+  id                String   @id @default(uuid())
+  
+  // Core Evidence Data
+  matchTimestamp    DateTime // When the infringement occurred or was detected in the video stream
+  frameUrl          String   // Storage pointer to the specific image frame showing the match
+  sourceMediaUrl    String   // The URL of the candidate content on the SuspectSite
+  
+  // ML / Scoring Properties
+  similarityScore   Float    // Score comparing Content DNA (0.0 - 100.0)
+  tamperingScore    Float?   // Score if cropping, filter, or speed altering is detected
+  confidenceLevel   String   // e.g. "HIGH (90+)", "MEDIUM (70-90)", "LOW (<70)"
+  
+  // Workflow States
+  status            String   @default("NEW") // "NEW", "NEEDS_REVIEW", "CONFIRMED", "REJECTED", "ACTIONED"
+  
+  sportsMatchId     String
+  suspectSiteId     String
+  createdAt         DateTime @default(now())
+
+  // Relations
+  sportsMatch       SportsMatch @relation(fields: [sportsMatchId], references: [id], onDelete: Cascade)
+  suspectSite       SuspectSite @relation(fields: [suspectSiteId], references: [id], onDelete: Restrict)
+}
