@@ -1,0 +1,12 @@
+# Go build artifacts
+/backend-bin
+/deeptrack-backend
+
+# Dependency vendor directory (not used — module cache used instead)
+vendor/
+
+# Environment secrets
+.env
+
+# OS
+.DS_Store

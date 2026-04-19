@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment variables (Firebase config — never commit these)
+.env
+.env.local
+.env.*.local
