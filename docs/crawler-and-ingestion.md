@@ -17,6 +17,8 @@ Good uses:
 - Alert routing
 - Human-in-the-loop review notifications
 
+n8n runs as a self-hosted Docker container. See `crawler/README.md` for setup.
+
 ### yt-dlp
 
 Use yt-dlp for acquisition of supported public video sources where allowed by policy and platform terms.
@@ -45,6 +47,29 @@ Good uses:
 - Channel and account watchlists
 - Keyword and hashtag triggers
 
+## Active Workflows
+
+### Google Search Crawler
+
+- Runs hourly via n8n Schedule Trigger
+- Searches Google Custom Search API for both web and image results
+- Configurable keywords in the workflow's Code node
+- Requires: `GOOGLE_CUSTOM_SEARCH_API_KEY`, `GOOGLE_CUSTOM_SEARCH_CX`
+
+### Telegram Channel Monitor
+
+- Triggers in real-time via n8n Telegram Trigger
+- Monitors channels for media messages matching keywords
+- Extracts photo, video, and document file URLs
+- Requires: Telegram Bot Token (via @BotFather)
+
+### Instagram Keyword Crawler
+
+- Runs every 6 hours via n8n Schedule Trigger
+- Uses Apify's Instagram Hashtag Scraper actor
+- Searches by hashtag, extracts post URLs and media
+- Requires: `APIFY_API_TOKEN`
+
 ## Crawl Outputs
 
 - Media URL
@@ -65,7 +90,40 @@ Good uses:
 
 1. n8n schedules or receives a trigger.
 2. The crawler resolves candidate URLs and metadata.
-3. yt-dlp or API clients fetch available media and metadata.
-4. ffmpeg extracts frames or creates standardized analysis assets.
-5. The Go backend receives a job or event with storage references.
-6. Downstream matching and tampering checks begin.
+3. API clients or scraping services fetch available media and metadata.
+4. Results are normalised into a common candidate payload.
+5. n8n POSTs each candidate to `POST /v1/candidates` on the Go backend.
+6. The backend deduplicates by source URL and stores in Firestore.
+7. Downstream matching and tampering checks begin.
+
+## Backend Endpoint
+
+```
+POST /v1/candidates    — Ingest a new candidate
+GET  /v1/candidates    — List candidates (?platform=&status=&limit=)
+GET  /v1/candidates/:id — Get a single candidate
+```
+
+### Candidate Payload Schema
+
+```json
+{
+  "platform": "google | telegram | instagram",
+  "source_url": "https://...",
+  "media_url": "https://...",
+  "title": "...",
+  "description": "...",
+  "account": "...",
+  "keywords": ["keyword1", "keyword2"]
+}
+```
+
+## Adding New Platforms
+
+To add a new platform crawler:
+
+1. Create a new n8n workflow JSON in `crawler/workflows/`
+2. Use Schedule Trigger or event-based trigger
+3. Extract results into the standard candidate payload format
+4. POST to `/v1/candidates` with the platform name
+5. Add the platform constant to `internal/domain/candidate.go`

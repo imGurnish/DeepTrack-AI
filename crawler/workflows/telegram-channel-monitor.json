@@ -1,0 +1,210 @@
+{
+  "name": "DeepTrack - Telegram Channel Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": {}
+      },
+      "id": "telegram-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [180, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Check if message contains media and matches keywords.\nconst msg = $input.first().json?.message || $input.first().json;\n\n// ── Configure keywords ──\nconst keywords = [\n  'ipl', 'highlights', 'cricket', 'live stream',\n  'match', 'sports', 'piracy', 'restream',\n  'broadcast', 'live score'\n];\n\n// Extract message text (caption for media, text for text messages).\nconst text = (msg.caption || msg.text || '').toLowerCase();\n\n// Check if message contains any media.\nconst hasPhoto = !!(msg.photo && msg.photo.length > 0);\nconst hasVideo = !!msg.video;\nconst hasDocument = !!msg.document;\nconst hasMedia = hasPhoto || hasVideo || hasDocument;\n\n// Check keyword match.\nconst matchedKeywords = keywords.filter(kw => text.includes(kw.toLowerCase()));\nconst hasKeywordMatch = matchedKeywords.length > 0;\n\n// Get the best photo (highest resolution).\nlet fileId = '';\nlet mediaType = 'none';\nif (hasPhoto) {\n  const photos = msg.photo;\n  fileId = photos[photos.length - 1].file_id;\n  mediaType = 'photo';\n} else if (hasVideo) {\n  fileId = msg.video.file_id;\n  mediaType = 'video';\n} else if (hasDocument) {\n  fileId = msg.document.file_id;\n  mediaType = 'document';\n}\n\n// Chat info.\nconst chatTitle = msg.chat?.title || msg.chat?.username || 'unknown';\nconst chatId = msg.chat?.id || '';\nconst messageId = msg.message_id || '';\nconst fromUser = msg.from?.username || msg.from?.first_name || 'unknown';\nconst date = msg.date ? new Date(msg.date * 1000).toISOString() : new Date().toISOString();\n\nreturn [{\n  json: {\n    hasMedia,\n    hasKeywordMatch,\n    mediaType,\n    fileId,\n    text: text.substring(0, 500),\n    matchedKeywords,\n    chatTitle,\n    chatId: String(chatId),\n    messageId: String(messageId),\n    fromUser,\n    date\n  }\n}];"
+      },
+      "id": "parse-message",
+      "name": "Parse Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-media",
+              "leftValue": "={{ $json.hasMedia }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            },
+            {
+              "id": "has-keyword",
+              "leftValue": "={{ $json.hasKeywordMatch }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "filter-relevant",
+      "name": "Has Media + Keyword?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [620, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.telegram.org/bot{{ $credentials.telegramApi.accessToken }}/getFile",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "file_id",
+              "value": "={{ $json.fileId }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "get-file-url",
+      "name": "Get File URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [840, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-creds",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the Telegram file download URL and candidate payload.\nconst prevData = $('Has Media + Keyword?').first().json;\nconst fileResult = $input.first().json;\n\nconst filePath = fileResult?.result?.file_path || '';\nconst botToken = '{{ $credentials.telegramApi.accessToken }}';\nlet mediaUrl = '';\n\nif (filePath) {\n  // Note: In production, use the actual bot token from credentials.\n  // The file URL format is: https://api.telegram.org/file/bot<token>/<file_path>\n  mediaUrl = `https://api.telegram.org/file/bot${botToken}/${filePath}`;\n}\n\n// Build source URL (Telegram message link if public).\nconst sourceUrl = prevData.chatId\n  ? `https://t.me/c/${prevData.chatId}/${prevData.messageId}`\n  : `telegram://${prevData.chatTitle}/${prevData.messageId}`;\n\nreturn [{\n  json: {\n    platform: 'telegram',\n    source_url: sourceUrl,\n    media_url: mediaUrl,\n    title: `${prevData.mediaType} from ${prevData.chatTitle}`,\n    description: prevData.text,\n    account: `${prevData.chatTitle} (@${prevData.fromUser})`,\n    keywords: prevData.matchedKeywords\n  }\n}];"
+      },
+      "id": "build-candidate",
+      "name": "Build Candidate Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1060, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DEEPTRACK_BACKEND_URL || 'http://host.docker.internal:3001' }}/v1/candidates",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "post-candidate",
+      "name": "Send to DeepTrack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1280, 300],
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Parse Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Message": {
+      "main": [
+        [
+          {
+            "node": "Has Media + Keyword?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Media + Keyword?": {
+      "main": [
+        [
+          {
+            "node": "Get File URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get File URL": {
+      "main": [
+        [
+          {
+            "node": "Build Candidate Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Candidate Payload": {
+      "main": [
+        [
+          {
+            "node": "Send to DeepTrack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "deeptrack-ai"
+  },
+  "tags": [
+    {
+      "name": "crawler",
+      "id": "1"
+    },
+    {
+      "name": "telegram",
+      "id": "3"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# Environment files
+.env
+
+# Docker volumes (if local)
+postgres_data/
+n8n_data/

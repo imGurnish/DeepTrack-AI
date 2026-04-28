@@ -1,0 +1,79 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# DeepTrack-AI  ·  n8n Crawler Stack
+# ─────────────────────────────────────────────────────────────────────────────
+# Start:   docker compose up -d
+# UI:      http://localhost:5678
+# Logs:    docker compose logs -f n8n
+# Stop:    docker compose down
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  # ── PostgreSQL (n8n persistence) ────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-n8n}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-n8n_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-n8n}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-n8n}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── n8n Workflow Engine ─────────────────────────────────────────────────
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      # ── Database ──
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:-n8n}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:-n8n}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-n8n_secret}
+
+      # ── General ──
+      N8N_HOST: ${N8N_HOST:-localhost}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:5678/}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Asia/Kolkata}
+
+      # ── Security ──
+      N8N_BASIC_AUTH_ACTIVE: "true"
+      N8N_BASIC_AUTH_USER: ${N8N_BASIC_AUTH_USER:-admin}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_BASIC_AUTH_PASSWORD:-deeptrack}
+
+      # ── Execution ──
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: 168  # 7 days
+
+      # ── Community nodes ──
+      N8N_COMMUNITY_PACKAGES_ENABLED: "true"
+
+      # ── Crawler API Keys (accessed in workflows via $env.) ──
+      N8N_ENV_VARS_IN_EXPRESSIONS: "GOOGLE_CUSTOM_SEARCH_API_KEY,GOOGLE_CUSTOM_SEARCH_CX,APIFY_API_TOKEN,DEEPTRACK_BACKEND_URL"
+      GOOGLE_CUSTOM_SEARCH_API_KEY: ${GOOGLE_CUSTOM_SEARCH_API_KEY:-}
+      GOOGLE_CUSTOM_SEARCH_CX: ${GOOGLE_CUSTOM_SEARCH_CX:-}
+      APIFY_API_TOKEN: ${APIFY_API_TOKEN:-}
+      DEEPTRACK_BACKEND_URL: ${DEEPTRACK_BACKEND_URL:-http://host.docker.internal:3001}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+    driver: local
+  n8n_data:
+    driver: local
